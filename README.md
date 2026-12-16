@@ -13,7 +13,7 @@ cd /path/to/seeyou/watch/folder
 igc-sync
 ```
 
-Pick an event with the arrow keys and press Enter; the list shows the last 5 events and the next 10, starting on the one closest to today. Files land in `./{event-slug}/{filename}.igc`. Leave it running: it checks again every 60 seconds (Enter checks now), and `q` quits.
+Pick an event with the arrow keys and press Enter; the list shows the last 5 events and the next 10, starting on the one closest to today. Files land in `./{event-slug}/{filename}.igc`. Leave it running: it checks again every 60 seconds (Enter checks now), and `q` quits. If a newer igc-sync has been released, the sync screen shows a link to download it.
 
 Each check compares every remote file's SHA-256 with the local copy, downloads new and changed files (e.g. a corrected re-upload), and discards any download whose hash doesn't match.
 
