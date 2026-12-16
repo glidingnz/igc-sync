@@ -17,6 +17,8 @@ import (
 const (
 	pollInterval         = 60 * time.Second
 	minForceSyncInterval = 5 * time.Second
+
+	downloadPageURL = "https://github.com/glidingnz/igc-sync/releases/latest"
 )
 
 // pollPhase represents what the poller is currently doing.
@@ -36,6 +38,7 @@ type PollConfig struct {
 	EventName string
 	OutputDir string
 	Client    *http.Client
+	Version   string        // running version; "dev" skips the update check
 	Interval  time.Duration // defaults to pollInterval if zero
 }
 
@@ -54,6 +57,9 @@ type downloadItem struct {
 	file  api.IgcFile
 	isNew bool // false = file exists locally but hash changed
 }
+
+// latestVersionMsg is the newest released version, or "" if unknown.
+type latestVersionMsg string
 
 type fileDownloadedMsg struct {
 	isNew     bool
@@ -88,6 +94,8 @@ type pollModel struct {
 	nextSyncAt      time.Time
 	lastError       string
 	lastForceSyncAt time.Time
+
+	latestVersion string // "" until the update check succeeds
 }
 
 func newPollModel(cfg PollConfig) pollModel {
@@ -102,7 +110,7 @@ func (m pollModel) interval() time.Duration {
 }
 
 func (m pollModel) Init() tea.Cmd {
-	return fetchDiffCmd(m.cfg)
+	return tea.Batch(fetchDiffCmd(m.cfg), checkUpdateCmd(m.cfg, api.LatestReleaseURL))
 }
 
 func (m pollModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -124,6 +132,10 @@ func (m pollModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, fetchDiffCmd(m.cfg)
 			}
 		}
+
+	case latestVersionMsg:
+		m.latestVersion = string(msg)
+		return m, nil
 
 	case diffDoneMsg:
 		if msg.err != nil {
@@ -197,6 +209,7 @@ var (
 	statusStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("33"))
 	dimStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
 	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
+	updateStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
 	controlStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
 )
 
@@ -254,6 +267,14 @@ func (m pollModel) View() string {
 		fmt.Fprintln(&b, "  "+errorStyle.Render("⚠  "+m.lastError))
 	}
 
+	// Update notice
+	if m.latestVersion != "" && m.latestVersion != m.cfg.Version {
+		fmt.Fprintln(&b)
+		fmt.Fprintln(&b, "  "+updateStyle.Render(
+			fmt.Sprintf("igc-sync %s is available (you have %s). Download it from:", m.latestVersion, m.cfg.Version)))
+		fmt.Fprintln(&b, "  "+updateStyle.Render(downloadPageURL))
+	}
+
 	fmt.Fprintln(&b)
 	fmt.Fprint(&b, controlStyle.Render("  [q] quit"))
 
@@ -270,6 +291,18 @@ func fetchDiffCmd(cfg PollConfig) tea.Cmd {
 	return func() tea.Msg {
 		remote, items, err := fetchAndDiff(cfg)
 		return diffDoneMsg{remote: remote, toDownload: items, err: err}
+	}
+}
+
+// checkUpdateCmd looks up the latest release. Failures are ignored: syncing
+// matters more than the notice.
+func checkUpdateCmd(cfg PollConfig, url string) tea.Cmd {
+	return func() tea.Msg {
+		if cfg.Version == "dev" {
+			return latestVersionMsg("")
+		}
+		latest, _ := api.FetchLatestVersion(url, cfg.Client)
+		return latestVersionMsg(latest)
 	}
 }
 

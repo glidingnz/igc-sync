@@ -68,6 +68,7 @@ func main() {
 		EventName: selected.Name,
 		OutputDir: outputDir,
 		Client:    client,
+		Version:   version,
 	}
 	if err := ui.RunPoller(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
