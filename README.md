@@ -47,12 +47,16 @@ Versions follow [SemVer](https://semver.org/). The public API is everything an o
 
 Weekly Dependabot bumps accumulate on `main` until there's a reason to ship. Release well before a competition, not during one: organisers download the binary once and leave it running.
 
-With CI green on `main`:
+With CI green on `main`, push a version tag:
 
 ```sh
-gh release create vX.Y.Z --target main --generate-notes
+git fetch origin
+git tag vX.Y.Z origin/main
+git push origin vX.Y.Z
 ```
 
-(or **Releases → Draft a new release** on GitHub, new tag, target `main`, **Generate release notes**, **Publish**).
+The [Release workflow](.github/workflows/release.yml) then tests, builds all four platform binaries with the tag embedded, and publishes the release with them attached, within a few minutes.
 
-The [Release workflow](.github/workflows/release.yml) then tests, builds all four platform binaries with the tag embedded, and attaches them within a few minutes. If it fails, fix `main` and re-run the workflow; the release itself can stay.
+Don't publish a release from GitHub's Releases page or with `gh release create`: releases are immutable, so the binaries can't be added afterwards.
+
+If the workflow fails before publishing, re-run it. If the code needs a fix, merge it to `main` and tag the next patch version.
