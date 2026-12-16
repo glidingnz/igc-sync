@@ -42,7 +42,9 @@ jobs:
         run: go test ./...
 
       - name: Live tests against gliding.net.nz
-        run: go test -tags live ./internal/live/
+        # -count=1 turns off Go's test result cache, which setup-go restores between
+        # runs. Go can't see the site change, so it would replay an old pass.
+        run: go test -count=1 -tags live ./internal/live/
 
       - name: Build every release target
         run: |
